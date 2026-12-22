@@ -123,7 +123,9 @@ class TdLibClient(context: Context, private val config: TdLibConfig) {
     fun sendText(chatId: Long, text: String) {
         val body = text.trim()
         if (body.isEmpty()) return
-        val formatted = newApi("FormattedText", mapOf("text" to body, "entities" to emptyArray<Any>()))
+        val entityType = Class.forName("org.drinkless.tdlib.TdApi\$TextEntity")
+        val emptyEntities = java.lang.reflect.Array.newInstance(entityType, 0)
+        val formatted = newApi("FormattedText", mapOf("text" to body, "entities" to emptyEntities))
         val content = newApi(
             "InputMessageText",
             mapOf("text" to formatted, "linkPreviewOptions" to null, "clearDraft" to false)
