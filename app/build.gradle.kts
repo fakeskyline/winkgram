@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -10,6 +8,12 @@ val telegramApiId = providers.gradleProperty("TELEGRAM_API_ID")
     .orElse(providers.environmentVariable("TELEGRAM_API_ID")).orElse("0").get()
 val telegramApiHash = providers.gradleProperty("TELEGRAM_API_HASH")
     .orElse(providers.environmentVariable("TELEGRAM_API_HASH")).orElse("").get()
+
+val keystorePath = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull
+val keyAliasValue = providers.environmentVariable("ANDROID_KEY_ALIAS").orNull
+val keyPasswordValue = providers.environmentVariable("ANDROID_KEY_PASSWORD").orNull
+val storePasswordValue = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
+val hasReleaseSigning = listOf(keystorePath, keyAliasValue, keyPasswordValue, storePasswordValue).all { !it.isNullOrBlank() }
 
 android {
     namespace = "app.winkgram"
@@ -27,6 +31,23 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(keystorePath!!)
+                storePassword = storePasswordValue
+                keyAlias = keyAliasValue
+                keyPassword = keyPasswordValue
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+        }
+    }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
