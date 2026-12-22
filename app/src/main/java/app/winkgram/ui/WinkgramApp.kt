@@ -19,7 +19,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Material3ExpressiveApi
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -38,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import app.winkgram.data.tdlib.TdLibConfig
 import app.winkgram.data.tdlib.TdLibRuntime
 
-@OptIn(ExperimentalMaterial3Api::class, Material3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WinkgramApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
