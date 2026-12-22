@@ -88,7 +88,7 @@ class TdLibClient(context: Context, private val config: TdLibConfig) {
 
     fun submitPhoneNumber(phone: String) {
         if (phone.isBlank()) return
-        val settings = newApi("PhoneNumberAuthenticationSettings")
+        val settings = newApi("PhoneNumberAuthenticationSettings", mapOf("allowFlashCall" to false, "allowMissedCall" to false, "isCurrentPhoneNumber" to false, "hasUnknownPhoneNumber" to false, "allowSmsRetrieverApi" to false, "firebaseAuthenticationSettings" to null, "authenticationTokens" to emptyArray<String>()))
         send("SetAuthenticationPhoneNumber", mapOf("phoneNumber" to phone.trim(), "settings" to settings))
     }
 
@@ -134,7 +134,7 @@ class TdLibClient(context: Context, private val config: TdLibConfig) {
             "SendMessage",
             mapOf(
                 "chatId" to chatId,
-                "topicId" to null,
+                "topicId" to newApi("MessageTopicThread", mapOf("messageThreadId" to 0L)),
                 "replyTo" to null,
                 "options" to null,
                 "replyMarkup" to null,
