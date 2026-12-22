@@ -19,6 +19,10 @@ git -C "$SOURCE_DIR" remote add origin https://github.com/tdlib/td.git
 git -C "$SOURCE_DIR" fetch --depth=1 origin "$TDLIB_COMMIT"
 git -C "$SOURCE_DIR" checkout --detach FETCH_HEAD
 
+# Upstream Dockerfile uses an unauthenticated GitHub API ADD solely to bust cache;
+# GitHub Actions may rate-limit that request (HTTP 403), so remove this non-build input.
+sed -i '/ADD "https:\/\/api.github.com\/repos\/tdlib\/td\/git\/refs\/heads\/master" version.json/d' "$SOURCE_DIR/example/android/Dockerfile"
+
 echo "Building official TDLib Android Java/JNI artifacts"
 docker buildx build \
   --platform linux/amd64 \
