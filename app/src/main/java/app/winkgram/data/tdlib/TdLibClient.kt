@@ -134,7 +134,7 @@ class TdLibClient(context: Context, private val config: TdLibConfig) {
             "SendMessage",
             mapOf(
                 "chatId" to chatId,
-                "messageThreadId" to 0L,
+                "topicId" to null,
                 "replyTo" to null,
                 "options" to null,
                 "replyMarkup" to null,
@@ -197,8 +197,6 @@ class TdLibClient(context: Context, private val config: TdLibConfig) {
             "deviceModel" to Build.MODEL.orEmpty(),
             "systemVersion" to "Android ${Build.VERSION.RELEASE}",
             "applicationVersion" to "Winkgram 0.1.0",
-            "enableStorageOptimizer" to true,
-            "ignoreFileNames" to false
         )
         send("SetTdlibParameters", parameters)
     }
