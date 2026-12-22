@@ -20,6 +20,9 @@ git -C "$SOURCE_DIR" fetch --depth=1 origin "$TDLIB_COMMIT"
 git -C "$SOURCE_DIR" checkout --detach FETCH_HEAD
 
 echo "Building official TDLib Android Java/JNI artifacts"
+# The upstream Dockerfile adds a GitHub API cache-buster URL. GitHub may rate-limit
+# that unauthenticated endpoint; the source commit is already pinned above.
+sed -i '/version.json/d' "$SOURCE_DIR/example/android/Dockerfile"
 docker buildx build \
   --platform linux/amd64 \
   --build-arg "COMMIT_HASH=$TDLIB_COMMIT" \
