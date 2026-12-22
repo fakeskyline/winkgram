@@ -8,6 +8,9 @@ on:
         description: Release version, for example 0.1.0
         required: true
         type: string
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
