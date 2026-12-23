@@ -68,7 +68,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then VERSION="$INPUT_VERSION"; fi
           gh release create "v$VERSION" app/build/outputs/apk/release/*.apk \
             --title "Winkgram $VERSION" --generate-notes
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: winkgram-release-apk
           path: app/build/outputs/apk/release/*.apk
