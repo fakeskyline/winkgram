@@ -14,7 +14,8 @@ import app.winkgram.ui.theme.WinkgramPreferences
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WinkgramPreferences.initialize(this)\n        setContent {
+        WinkgramPreferences.initialize(this)
+        setContent {
             WinkgramTheme {
                 Surface(modifier = Modifier.fillMaxSize()) { WinkgramApp() }
             }
