@@ -16,7 +16,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,31 +28,6 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
-      - uses: docker/setup-buildx-action@v3
-      - name: Restore cached TDLib Android build
-        id: tdlib-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            app/src/main/java/org/drinkless/tdlib/
-            app/src/main/jniLibs/
-            app/src/main/assets/TDLIB-LICENSE-BOOST-1.0.txt
-            app/src/main/assets/tdlib-build-info.txt
-          key: tdlib-android-${{ runner.os }}-efc8bd090f5e26358dab9019714202c79ce5723e
-      - name: Build official TDLib for Android
-        env:
-          TDLIB_COMMIT: efc8bd090f5e26358dab9019714202c79ce5723e
-        run: bash scripts/build-tdlib-android.sh
-      - name: Save TDLib Android build cache
-        if: steps.tdlib-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            app/src/main/java/org/drinkless/tdlib/
-            app/src/main/jniLibs/
-            app/src/main/assets/TDLIB-LICENSE-BOOST-1.0.txt
-            app/src/main/assets/tdlib-build-info.txt
-          key: tdlib-android-${{ runner.os }}-efc8bd090f5e26358dab9019714202c79ce5723e
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
