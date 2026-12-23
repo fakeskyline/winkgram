@@ -42,7 +42,7 @@ data class TdMessage(
 /**
  * Runtime bridge to the generated TDLib Java/JNI API supplied by the prebuilt AAR.
  */
-class TdLibClient(context: Context, private val config: TdLibConfig) {
+class TdLibClient private constructor(context: Context, private val config: TdLibConfig) {
     private val appContext = context.applicationContext
     private val _authState = MutableStateFlow<TdAuthState>(TdAuthState.Initializing)
     val authState: StateFlow<TdAuthState> = _authState.asStateFlow()
@@ -67,8 +67,7 @@ class TdLibClient(context: Context, private val config: TdLibConfig) {
 
     @Synchronized
     fun start() {
-        if (started) return
-        started = true
+        if (started || client != null) return
         if (!config.isConfigured) {
             _authState.value = TdAuthState.Error("Telegram API ID/HASH не настроены в сборке.")
             return
@@ -85,9 +84,14 @@ class TdLibClient(context: Context, private val config: TdLibConfig) {
                 _authState.value = TdAuthState.Error(message)
             }
             val create = clientClass.methods.first { it.name == "create" && it.parameterCount == 3 }
-            client = create.invoke(null, updateHandler, exceptionHandler, exceptionHandler)
+            val createdClient = create.invoke(null, updateHandler, exceptionHandler, exceptionHandler)
+                ?: throw IllegalStateException("TDLib вернула пустой Client")
+            client = createdClient
+            started = true
             send("SetLogVerbosityLevel", mapOf("newVerbosityLevel" to 0))
         } catch (error: Throwable) {
+            client = null
+            started = false
             _authState.value = TdAuthState.Error(
                 "Не удалось запустить официальный TDLib: ${error.cause?.message ?: error.message ?: error.javaClass.simpleName}"
             )

@@ -8,12 +8,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import app.winkgram.ui.WinkgramApp
-import app.winkgram.ui.theme.WinkgramTheme\nimport app.winkgram.ui.theme.WinkgramPreferences
+import app.winkgram.ui.theme.WinkgramTheme
+import app.winkgram.ui.theme.WinkgramPreferences
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WinkgramPreferences.initialize(this)\n        setContent {
+        WinkgramPreferences.initialize(this)
+        setContent {
             WinkgramTheme {
                 Surface(modifier = Modifier.fillMaxSize()) { WinkgramApp() }
             }
