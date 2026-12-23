@@ -10,6 +10,18 @@ SOURCE_DIR="$WORK_DIR/tdlib-source"
 OUTPUT_DIR="$WORK_DIR/output"
 EXTRACT_DIR="$WORK_DIR/extracted"
 
+# Reuse a previously built, commit-matched TDLib installation (for example from Actions cache).
+if [[ -s "$ROOT_DIR/app/src/main/java/org/drinkless/tdlib/Client.java" ]] &&
+   [[ -s "$ROOT_DIR/app/src/main/java/org/drinkless/tdlib/TdApi.java" ]] &&
+   [[ -s "$ROOT_DIR/app/src/main/assets/tdlib-build-info.txt" ]] &&
+   grep -Fxq "Commit: $TDLIB_COMMIT" "$ROOT_DIR/app/src/main/assets/tdlib-build-info.txt" &&
+   [[ -s "$ROOT_DIR/app/src/main/jniLibs/arm64-v8a/libtdjni.so" ]] &&
+   [[ -s "$ROOT_DIR/app/src/main/jniLibs/armeabi-v7a/libtdjni.so" ]] &&
+   [[ -s "$ROOT_DIR/app/src/main/jniLibs/x86_64/libtdjni.so" ]]; then
+  echo "Reusing cached TDLib $TDLIB_COMMIT; skipping native rebuild."
+  exit 0
+fi
+
 rm -rf "$WORK_DIR"
 mkdir -p "$WORK_DIR" "$OUTPUT_DIR" "$EXTRACT_DIR"
 
