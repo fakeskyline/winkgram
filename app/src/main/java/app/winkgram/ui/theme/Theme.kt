@@ -4,25 +4,58 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 
-private val LegacyBlue = Color(0xFF3390EC)
-private val LightColors = lightColorScheme(
-    primary = LegacyBlue,
-    onPrimary = Color.White,
-    secondary = Color(0xFF5C789A),
-    background = Color(0xFFF6F8FA),
-    surface = Color(0xFFFFFFFF)
+private val LightBase = lightColorScheme(
+    primary = Color(0xFF3390EC), onPrimary = Color.White,
+    secondary = Color(0xFF5C789A), background = Color(0xFFF6F8FA),
+    surface = Color(0xFFFFFFFF), surfaceVariant = Color(0xFFE8EEF4)
 )
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF65AEF5),
-    secondary = Color(0xFF9BB8D5),
-    background = Color(0xFF101418),
-    surface = Color(0xFF171D23)
+private val DarkBase = darkColorScheme(
+    primary = Color(0xFF65AEF5), secondary = Color(0xFF9BB8D5),
+    background = Color(0xFF101418), surface = Color(0xFF171D23),
+    surfaceVariant = Color(0xFF252D36)
 )
 
 @Composable
-fun WinkgramTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, content = content)
+fun WinkgramTheme(content: @Composable () -> Unit) {
+    val dark = when (WinkgramPreferences.theme.value) {
+        "light" -> false
+        "dark" -> true
+        else -> isSystemInDarkTheme()
+    }
+    val accent = when (WinkgramPreferences.accent.value) {
+        "purple" -> Color(0xFF9B75E8)
+        "green" -> Color(0xFF2EAA78)
+        "orange" -> Color(0xFFE58A38)
+        else -> if (dark) Color(0xFF65AEF5) else Color(0xFF3390EC)
+    }
+    val base = if (dark) DarkBase else LightBase
+    val colors = if (dark) base.copy(primary = accent) else base.copy(primary = accent)
+    val scale = WinkgramPreferences.fontScale.value
+    val typography = Typography().let { t ->
+        Typography(
+            displayLarge = t.displayLarge.copy(fontSize = t.displayLarge.fontSize * scale),
+            displayMedium = t.displayMedium.copy(fontSize = t.displayMedium.fontSize * scale),
+            displaySmall = t.displaySmall.copy(fontSize = t.displaySmall.fontSize * scale),
+            headlineLarge = t.headlineLarge.copy(fontSize = t.headlineLarge.fontSize * scale),
+            headlineMedium = t.headlineMedium.copy(fontSize = t.headlineMedium.fontSize * scale),
+            headlineSmall = t.headlineSmall.copy(fontSize = t.headlineSmall.fontSize * scale),
+            titleLarge = t.titleLarge.copy(fontSize = t.titleLarge.fontSize * scale),
+            titleMedium = t.titleMedium.copy(fontSize = t.titleMedium.fontSize * scale),
+            titleSmall = t.titleSmall.copy(fontSize = t.titleSmall.fontSize * scale),
+            bodyLarge = t.bodyLarge.copy(fontSize = t.bodyLarge.fontSize * scale),
+            bodyMedium = t.bodyMedium.copy(fontSize = t.bodyMedium.fontSize * scale),
+            bodySmall = t.bodySmall.copy(fontSize = t.bodySmall.fontSize * scale),
+            labelLarge = t.labelLarge.copy(fontSize = t.labelLarge.fontSize * scale),
+            labelMedium = t.labelMedium.copy(fontSize = t.labelMedium.fontSize * scale),
+            labelSmall = t.labelSmall.copy(fontSize = t.labelSmall.fontSize * scale)
+        )
+    }
+    MaterialTheme(colorScheme = colors, typography = typography, content = content)
 }

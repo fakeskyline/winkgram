@@ -56,6 +56,15 @@ class TdLibClient(context: Context, private val config: TdLibConfig) {
     @Volatile private var client: Any? = null
     @Volatile private var started = false
 
+    companion object {
+        @Volatile private var instance: TdLibClient? = null
+
+        fun getInstance(context: Context, config: TdLibConfig): TdLibClient =
+            instance ?: synchronized(this) {
+                instance ?: TdLibClient(context.applicationContext, config).also { instance = it }
+            }
+    }
+
     @Synchronized
     fun start() {
         if (started) return

@@ -56,7 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import app.winkgram.data.tdlib.TdAuthState
 import app.winkgram.data.tdlib.TdChat
 import app.winkgram.data.tdlib.TdLibClient
-import app.winkgram.data.tdlib.TdLibConfig
+import app.winkgram.data.tdlib.TdLibConfig\nimport app.winkgram.ui.theme.WinkgramPreferences
 import app.winkgram.data.tdlib.TdMessage
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -67,7 +67,7 @@ import java.util.Locale
 fun WinkgramApp() {
     val context = LocalContext.current
     val config = remember { TdLibConfig.fromBuildConfig() }
-    val td = remember { TdLibClient(context, config) }
+    val td = remember { TdLibClient.getInstance(context, config) }
     val auth by td.authState.collectAsState()
     val chats by td.chats.collectAsState()
     var selectedChatId by remember { mutableStateOf<Long?>(null) }
@@ -336,15 +336,53 @@ private fun EmptySection(padding: PaddingValues, title: String) {
 
 @Composable
 private fun SettingsHome(padding: PaddingValues, configured: Boolean) {
+    val theme by WinkgramPreferences.theme
+    val accent by WinkgramPreferences.accent
+    val scale by WinkgramPreferences.fontScale
     LazyColumn(
         Modifier.fillMaxSize().padding(padding),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Text("Внешний вид", fontWeight = FontWeight.Bold) }
-        item { SettingRow("Тема", "Системная") }
-        item { SettingRow("Акцент", "Legacy · Telegram Blue") }
-        item { SettingRow("Размер текста", "По умолчанию") }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Тема", fontWeight = FontWeight.Medium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("system" to "Системная", "light" to "Светлая", "dark" to "Тёмная").forEach { (key, label) ->
+                        androidx.compose.material3.FilterChip(
+                            selected = theme == key,
+                            onClick = { WinkgramPreferences.setTheme(key) },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Акцентный цвет", fontWeight = FontWeight.Medium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("blue" to "Синий", "purple" to "Фиолетовый", "green" to "Зелёный", "orange" to "Оранжевый").forEach { (key, label) ->
+                        androidx.compose.material3.FilterChip(
+                            selected = accent == key,
+                            onClick = { WinkgramPreferences.setAccent(key) },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            Column {
+                Text("Размер текста: ${(scale * 100).toInt()}%", fontWeight = FontWeight.Medium)
+                androidx.compose.material3.Slider(
+                    value = scale,
+                    onValueChange = WinkgramPreferences::setFontScale,
+                    valueRange = 0.8f..1.4f
+                )
+            }
+        }
         item { Text("Подключение", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp)) }
         item { SettingRow("Telegram API", if (configured) "Настроен" else "Не настроен") }
         item { SettingRow("TDLib JNI", "Официальная библиотека") }
