@@ -18,7 +18,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.animation.*
+import androidx.compose.animation.core.spring
+import androidx.activity.compose.BackHandler
+import app.winkgram.data.tdlib.*
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Send
@@ -66,6 +70,16 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WinkgramApp() {
+    MaterialTheme(
+        colorScheme = MaterialTheme.colorScheme,
+        typography = MaterialTheme.typography,
+        shapes = androidx.compose.material3.Shapes(medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(28.dp), extraLarge = RoundedCornerShape(36.dp))
+    ) { androidx.compose.material3.Surface(Modifier.fillMaxSize()) { AppContent() } }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppContent() {
     val context = LocalContext.current
     val config = remember { TdLibConfig.fromBuildConfig() }
     val td = remember { TdLibClient.getInstance(context, config) }
@@ -74,23 +88,44 @@ fun WinkgramApp() {
     var selectedChatId by remember { mutableStateOf<Long?>(null) }
     var selectedTab by remember { mutableIntStateOf(0) }
 
+    var profile by remember { mutableStateOf<String?>(null) }
+    val error by td.error.collectAsState()
     LaunchedEffect(td) { td.start() }
+    error?.let { text ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = td::clearError,
+            confirmButton = { androidx.compose.material3.TextButton(td::clearError) { Text("Понятно") } },
+            text = { Text(text) }
+        )
+    }
 
     if (auth !is TdAuthState.Ready) {
         AuthenticationScreen(auth = auth, onPhone = td::submitPhoneNumber, onCode = td::submitCode, onPassword = td::submitPassword)
         return
     }
 
-    val selectedChat = chats.firstOrNull { it.id == selectedChatId }
-    if (selectedChat != null) {
-        ChatScreen(
-            td = td,
-            chat = selectedChat,
-            onBack = { selectedChatId = null }
-        )
-        return
+    BackHandler(enabled = profile != null || selectedChatId != null) {
+        if (profile != null) profile = null else selectedChatId = null
     }
+    profile?.let { key -> ProfileScreen(td, key) { profile = null }; return }
 
+    AnimatedContent(
+        targetState = selectedChatId,
+        transitionSpec = {
+            val dir = if (targetState != null) 1 else -1
+            (slideInHorizontally(spring(0.8f, 380f)) { it * dir / 3 } + fadeIn()) togetherWith fadeOut()
+        },
+        label = "screen"
+    ) { id ->
+        val open = chats.firstOrNull { it.id == id }
+        if (open != null) ChatScreen(td, open, { selectedChatId = null }, { profile = it })
+        else HomeScreen(td, chats, config, selectedTab, { selectedTab = it }, { selectedChatId = it }, { profile = "me" })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeScreen(td: TdLibClient, chats: List<TdChat>, config: TdLibConfig, selectedTab: Int, onTab: (Int) -> Unit, onOpen: (Long) -> Unit, onMe: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -98,32 +133,25 @@ fun WinkgramApp() {
                     Text(
                         when (selectedTab) {
                             0 -> "Winkgram"
-                            1 -> "Архив"
                             else -> "Настройки"
                         },
                         fontWeight = FontWeight.Bold
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors()
+                actions = { IconButton(onMe) { Icon(Icons.Rounded.Person, "Мой профиль") } }
             )
         },
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(
                     selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
+                    onClick = { onTab(0) },
                     icon = { Icon(Icons.Rounded.ChatBubble, null) },
                     label = { Text("Чаты") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Rounded.Archive, null) },
-                    label = { Text("Архив") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
+                    onClick = { onTab(1) },
                     icon = { Icon(Icons.Rounded.Settings, null) },
                     label = { Text("Настройки") }
                 )
@@ -131,8 +159,7 @@ fun WinkgramApp() {
         }
     ) { padding ->
         when (selectedTab) {
-            0 -> ChatsHome(chats, padding, onOpen = { selectedChatId = it }, onRefresh = { chats.forEach { chat -> td.loadHistory(chat.id, 1) } })
-            1 -> EmptySection(padding, "Архив Telegram")
+            0 -> ChatsHome(td, chats, padding, onOpen = onOpen, onRefresh = { chats.forEach { td.loadHistory(it.id, 1) } })
             else -> SettingsHome(padding, config.isConfigured)
         }
     }
@@ -146,6 +173,7 @@ private fun AuthenticationScreen(
     onPassword: (String) -> Unit
 ) {
     var value by remember(auth) { mutableStateOf("") }
+    var sent by remember(auth) { mutableStateOf(false) }
     val title = when (auth) {
         TdAuthState.Initializing -> "Подключение к Telegram"
         TdAuthState.WaitPhoneNumber -> "Номер телефона"
@@ -154,8 +182,11 @@ private fun AuthenticationScreen(
         TdAuthState.Ready -> "Готово"
         is TdAuthState.Error -> "Не удалось подключиться"
     }
+    val context = LocalContext.current
+    val failure by remember { TdLibClient.getInstance(context, TdLibConfig.fromBuildConfig()).error }.collectAsState()
+    LaunchedEffect(failure) { if (failure != null) sent = false }
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 26.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 26.dp).animateContentSize(spring(0.7f, 300f)),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -170,23 +201,23 @@ private fun AuthenticationScreen(
             TdAuthState.WaitPhoneNumber -> {
                 Text("Введи номер телефона в международном формате.")
                 Spacer(Modifier.height(16.dp))
-                OutlinedTextField(value, { value = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Номер телефона") }, singleLine = true)
+                OutlinedTextField(value, { value = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Номер телефона") }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone), singleLine = true)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { onPhone(value) }, modifier = Modifier.fillMaxWidth()) { Text("Продолжить") }
+                Button(onClick = { sent = true; onPhone(value) }, enabled = value.isNotBlank() && !sent, modifier = Modifier.fillMaxWidth()) { Text("Продолжить") }
             }
             TdAuthState.WaitCode -> {
                 Text("Введи код, полученный в Telegram или SMS.")
                 Spacer(Modifier.height(16.dp))
-                OutlinedTextField(value, { value = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Код") }, singleLine = true)
+                OutlinedTextField(value, { value = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Код") }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), singleLine = true)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { onCode(value) }, modifier = Modifier.fillMaxWidth()) { Text("Подтвердить") }
+                Button(onClick = { sent = true; onCode(value) }, enabled = value.isNotBlank() && !sent, modifier = Modifier.fillMaxWidth()) { Text("Подтвердить") }
             }
             TdAuthState.WaitPassword -> {
                 Text("Для аккаунта включена двухэтапная аутентификация.")
                 Spacer(Modifier.height(16.dp))
-                OutlinedTextField(value, { value = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Пароль") }, singleLine = true)
+                OutlinedTextField(value, { value = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Пароль") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), singleLine = true)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { onPassword(value) }, modifier = Modifier.fillMaxWidth()) { Text("Войти") }
+                Button(onClick = { sent = true; onPassword(value) }, enabled = value.isNotBlank() && !sent, modifier = Modifier.fillMaxWidth()) { Text("Войти") }
             }
             is TdAuthState.Error -> {
                 Text(auth.message, color = MaterialTheme.colorScheme.error)
@@ -200,6 +231,7 @@ private fun AuthenticationScreen(
 
 @Composable
 private fun ChatsHome(
+    td: TdLibClient,
     chats: List<TdChat>,
     padding: PaddingValues,
     onOpen: (Long) -> Unit,
@@ -229,11 +261,9 @@ private fun ChatsHome(
                 modifier = Modifier.fillMaxWidth().clickable { onOpen(chat.id) }.padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(52.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(chat.title.firstOrNull()?.uppercase() ?: "?", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    }
-                }
+                val peers by td.peers.collectAsState()
+                LaunchedEffect(chat.id) { td.loadPeer("c${chat.id}") }
+                Avatar(td, chat.title, peers["c${chat.id}"]?.photoId)
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(chat.title, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     Spacer(Modifier.height(3.dp))
@@ -249,6 +279,7 @@ private fun ChatsHome(
                             Text(chat.unreadCount.toString(), modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall)
                         }
                     }
+                    }
                 }
             }
         }
@@ -257,7 +288,10 @@ private fun ChatsHome(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChatScreen(td: TdLibClient, chat: TdChat, onBack: () -> Unit) {
+private fun ChatScreen(td: TdLibClient, chat: TdChat, onBack: () -> Unit, onProfile: (String) -> Unit) {
+    val peers by td.peers.collectAsState()
+    var blocked by remember(chat.id) { mutableStateOf<String?>("Проверяем права…") }
+    LaunchedEffect(chat.id) { td.loadPeer("c${chat.id}"); td.checkCanWrite(chat.id) { blocked = it } }
     val allMessages by td.messages.collectAsState()
     val messages = allMessages[chat.id].orEmpty()
     var draft by remember(chat.id) { mutableStateOf("") }
@@ -267,12 +301,13 @@ private fun ChatScreen(td: TdLibClient, chat: TdChat, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Column { Text(chat.title, fontWeight = FontWeight.SemiBold); Text("Telegram", style = MaterialTheme.typography.labelSmall) } },
+                title = { Row(Modifier.clickable { onProfile("c${chat.id}") }, verticalAlignment = Alignment.CenterVertically) { Avatar(td, chat.title, peers["c${chat.id}"]?.photoId, 40); Column(Modifier.padding(start = 10.dp)) { Text(chat.title, fontWeight = FontWeight.SemiBold); Text("Профиль", style = MaterialTheme.typography.labelSmall) } } },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Назад") } }
             )
         },
         bottomBar = {
-            Row(
+            if (blocked != null) Text(blocked!!, Modifier.fillMaxWidth().padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            else Row(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -307,8 +342,16 @@ private fun ChatScreen(td: TdLibClient, chat: TdChat, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(messages, key = { it.id }) { message ->
+                    val key = message.senderKey
+                    LaunchedEffect(key) { if (key != null && key !in peers) td.loadPeer(key) }
+                    Column {
+                    val sender = key?.let { peers[it] }
+                    if (!message.outgoing && sender != null) Row(Modifier.clickable { onProfile(key) }.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Avatar(td, sender.name, sender.photoId, 24)
+                        Text(sender.name, Modifier.padding(start = 6.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                    }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().animateContentSize(),
                         horizontalArrangement = if (message.outgoing) Arrangement.End else Arrangement.Start
                     ) {
                         Surface(
@@ -317,7 +360,9 @@ private fun ChatScreen(td: TdLibClient, chat: TdChat, onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(0.86f)
                         ) {
                             Column(Modifier.padding(horizontal = 13.dp, vertical = 9.dp)) {
-                                Text(message.text.ifBlank { "Медиа или неподдерживаемый тип сообщения" })
+                                message.media?.let { MediaView(td, it) }
+                                if (message.text.isNotBlank()) Text(message.text)
+                                else if (message.media == null) Text("Неподдерживаемый тип сообщения")
                                 Text(formatTime(message.date), modifier = Modifier.align(Alignment.End), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -328,10 +373,21 @@ private fun ChatScreen(td: TdLibClient, chat: TdChat, onBack: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EmptySection(padding: PaddingValues, title: String) {
-    Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-        Text(title)
+private fun ProfileScreen(td: TdLibClient, key: String, onBack: () -> Unit) {
+    val peers by td.peers.collectAsState()
+    LaunchedEffect(key) { td.loadPeer(key) }
+    Scaffold(topBar = { TopAppBar(title = { Text("Профиль") }, navigationIcon = { IconButton(onBack) { Icon(Icons.Rounded.ArrowBack, "Назад") } }) }) { padding ->
+        val peer = peers[key]
+        Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (peer == null) androidx.compose.material3.CircularProgressIndicator() else {
+                Avatar(td, peer.name, peer.photoId, 128)
+                Text(peer.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                if (peer.info.isNotBlank()) Text(peer.info, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (peer.about.isNotBlank()) Card(Modifier.fillMaxWidth()) { Text(peer.about, Modifier.padding(20.dp)) }
+            }
+        }
     }
 }
 
