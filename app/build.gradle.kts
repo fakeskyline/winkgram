@@ -77,6 +77,9 @@ android {
 
 android.sourceSets.getByName("main").res.srcDir(generatedMinecraftFontResDir)
 tasks.named("preBuild").configure { dependsOn(generateMinecraftFont) }
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("Resources")) dependsOn(generateMinecraftFont)
+}
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.10.01")
