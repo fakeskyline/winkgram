@@ -36,7 +36,15 @@ fun WinkgramTheme(content: @Composable () -> Unit) {
         else -> if (dark) Color(0xFF65AEF5) else Color(0xFF3390EC)
     }
     val base = if (dark) DarkBase else LightBase
-    val colors = if (dark) base.copy(primary = accent) else base.copy(primary = accent)
+    val container = if (dark) accent.copy(red = accent.red * 0.42f, green = accent.green * 0.42f, blue = accent.blue * 0.42f) else accent.copy(alpha = 0.16f)
+    val colors = base.copy(
+        primary = accent,
+        onPrimary = if (dark) Color(0xFF101418) else Color.White,
+        primaryContainer = container,
+        onPrimaryContainer = if (dark) Color.White else Color(0xFF17212B),
+        secondary = accent,
+        onSecondary = if (dark) Color(0xFF101418) else Color.White
+    )
     val scale = WinkgramPreferences.fontScale.value
     val typography = Typography().let { t ->
         Typography(
