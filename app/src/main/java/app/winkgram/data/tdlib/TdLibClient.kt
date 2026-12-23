@@ -40,8 +40,7 @@ data class TdMessage(
 )
 
 /**
- * Thin runtime bridge to the official generated TDLib Java/JNI API.
- * The upstream Java sources and libtdjni.so are installed by scripts/build-tdlib-android.sh.
+ * Runtime bridge to the generated TDLib Java/JNI API supplied by the prebuilt AAR.
  */
 class TdLibClient(context: Context, private val config: TdLibConfig) {
     private val appContext = context.applicationContext
@@ -268,11 +267,24 @@ class TdLibClient(context: Context, private val config: TdLibConfig) {
     }
 
     private fun send(name: String, fields: Map<String, Any?> = emptyMap(), onResult: (Any?) -> Unit = {}) {
-        val activeClient = client ?: return
+        val activeClient = client
+        if (activeClient == null) {
+            _authState.value = TdAuthState.Error("TDLib ещё не инициализирована; запрос $name не отправлен.")
+            return
+        }
         try {
             val function = newApi(name, fields)
             val handlerClass = Class.forName("org.drinkless.tdlib.Client\$ResultHandler")
-            val handler = callback(handlerClass, onResult)
+            val handler = callback(handlerClass) { result ->
+                if (result?.javaClass?.simpleName == "Error") {
+                    val code = runCatching { result.javaClass.getField("code").getInt(result) }.getOrDefault(0)
+                    val message = runCatching { result.javaClass.getField("message").get(result) as? String }.getOrNull()
+                        ?: "Неизвестная ошибка Telegram"
+                    _authState.value = TdAuthState.Error("Telegram API ($code): $message")
+                } else {
+                    onResult(result)
+                }
+            }
             val method = activeClient.javaClass.methods.first { it.name == "send" && it.parameterCount == 2 }
             method.invoke(activeClient, function, handler)
         } catch (error: Throwable) {

@@ -187,7 +187,11 @@ private fun AuthenticationScreen(
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = { onPassword(value) }, modifier = Modifier.fillMaxWidth()) { Text("Войти") }
             }
-            is TdAuthState.Error -> Text(auth.message, color = MaterialTheme.colorScheme.error)
+            is TdAuthState.Error -> {
+                Text(auth.message, color = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.height(12.dp))
+                Text("Вернись назад и проверь номер или подключение к сети.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             TdAuthState.Ready -> Unit
         }
     }
