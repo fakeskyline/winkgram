@@ -52,8 +52,7 @@ fun WinkgramTheme(content: @Composable () -> Unit) {
     val scale = WinkgramPreferences.fontScale.value
     val minecraft = FontFamily(Font(R.font.minecraft_regular, FontWeight.Normal))
     val typography = Typography().let { t ->
-        Typography(
-            defaultFontFamily = minecraft,
+        t.copy(
             displayLarge = t.displayLarge.copy(fontFamily = minecraft, fontSize = t.displayLarge.fontSize * scale),
             displayMedium = t.displayMedium.copy(fontFamily = minecraft, fontSize = t.displayMedium.fontSize * scale),
             displaySmall = t.displaySmall.copy(fontFamily = minecraft, fontSize = t.displaySmall.fontSize * scale),
