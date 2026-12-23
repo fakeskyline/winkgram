@@ -1,5 +1,11 @@
 package app.winkgram.data.tdlib
 
+import org.drinkless.tdlib.TdApi
+
+/** Модель приложения (не класс TDLib). */
+enum class MediaKind { PHOTO, VIDEO, AUDIO, FILE }
+data class TdMedia(val kind: MediaKind, val fileId: Int, val size: Long, val name: String = "", val thumbId: Int? = null)
+
 data class Peer(val name: String, val photoId: Int? = null, val about: String = "", val info: String = "")
 
 internal fun Any.obj(name: String): Any? = runCatching { javaClass.getField(name).get(this) }.getOrNull()
@@ -27,27 +33,22 @@ internal fun senderKey(sender: Any?): String? = when (sender?.type()) {
 }
 
 internal fun media(message: Any): TdMedia? {
-    val c = message.obj("content") ?: return null
-    fun make(kind: String, file: Any?, name: String = "", thumb: Any? = null): TdMedia? {
-        val id = file?.fileId() ?: return null
-        val size = (file.obj("size") as? Long)?.takeIf { it > 0 } ?: file.obj("expectedSize") as? Long ?: 0L
-        return TdMedia(kind, id, size, name, thumb?.obj("file")?.fileId())
-    }
-    fun part(holder: String, field: String, kind: String): TdMedia? {
-        val h = c.obj(holder) ?: return null
-        return make(kind, h.obj(field), h.obj("fileName") as? String ?: "", h.obj("thumbnail"))
-    }
-    return when (c.type()) {
-        "MessagePhoto" -> make("photo", (c.obj("photo")?.obj("sizes") as? Array<*>)?.lastOrNull()?.obj("photo"))
-        "MessageVideo" -> part("video", "video", "video")
-        "MessageAnimation" -> part("animation", "animation", "video")
-        "MessageVideoNote" -> part("videoNote", "video", "video")
-        "MessageDocument" -> part("document", "document", "file")
-        "MessageVoiceNote" -> part("voiceNote", "voice", "audio")
-        "MessageAudio" -> part("audio", "audio", "audio")
+    return when (val c = (message as? TdApi.Message)?.content) {
+        is TdApi.MessagePhoto -> c.photo.sizes
+            .maxByOrNull { it.width.toLong() * it.height }
+            ?.let { toMedia(MediaKind.PHOTO, it.photo) }
+        is TdApi.MessageVideo -> toMedia(MediaKind.VIDEO, c.video.video, c.video.fileName, c.video.thumbnail?.file)
+        is TdApi.MessageAnimation -> toMedia(MediaKind.VIDEO, c.animation.animation, c.animation.fileName, c.animation.thumbnail?.file)
+        is TdApi.MessageVideoNote -> toMedia(MediaKind.VIDEO, c.videoNote.video, thumb = c.videoNote.thumbnail?.file)
+        is TdApi.MessageDocument -> toMedia(MediaKind.FILE, c.document.document, c.document.fileName, c.document.thumbnail?.file)
+        is TdApi.MessageVoiceNote -> toMedia(MediaKind.AUDIO, c.voiceNote.voice)
+        is TdApi.MessageAudio -> toMedia(MediaKind.AUDIO, c.audio.audio, c.audio.fileName)
         else -> null
     }
 }
+
+private fun toMedia(kind: MediaKind, file: TdApi.File, name: String = "", thumb: TdApi.File? = null) =
+    TdMedia(kind, file.id, if (file.size > 0) file.size else file.expectedSize, name, thumb?.id)
 
 fun TdLibClient.download(fileId: Int, onDone: (String?) -> Unit) = send(
     "DownloadFile",

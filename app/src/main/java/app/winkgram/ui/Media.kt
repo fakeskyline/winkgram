@@ -51,20 +51,20 @@ fun MediaView(td: TdLibClient, media: TdMedia) {
         loading = true
         td.download(media.fileId) { path = it; loading = false; open = then && it != null }
     }
-    LaunchedEffect(media.fileId) { if (media.kind == "photo") fetch(false) }
-    val preview = if (media.kind == "photo") path else filePath(td, media.thumbId)
-    val label = when (media.kind) { "video" -> "▶ Видео"; "audio" -> "▶ Аудио"; "photo" -> "Фото"; else -> "📎 ${media.name}" }
+    LaunchedEffect(media.fileId) { if (media.kind == MediaKind.PHOTO) fetch(false) }
+    val preview = if (media.kind == MediaKind.PHOTO) path else filePath(td, media.thumbId)
+    val label = when (media.kind) { MediaKind.VIDEO -> "▶ Видео"; MediaKind.AUDIO -> "▶ Аудио"; MediaKind.PHOTO -> "Фото"; MediaKind.FILE -> "📎 ${media.name}" }
     Column(Modifier.clip(RoundedCornerShape(16.dp)).clickable(enabled = !loading) {
-        if (path == null) fetch(media.kind != "file") else open = media.kind != "file"
+        if (path == null) fetch(media.kind != MediaKind.FILE) else open = media.kind != MediaKind.FILE
     }) {
         if (preview != null) AsyncImage(File(preview), label, Modifier.fillMaxWidth().heightIn(max = 320.dp), contentScale = ContentScale.Fit)
-        Text("$label · ${sizeText(media.size)}" + if (media.kind == "file" && path != null) " · загружено" else "", Modifier.padding(vertical = 6.dp))
+        Text("$label · ${sizeText(media.size)}" + if (media.kind == MediaKind.FILE && path != null) " · загружено" else "", Modifier.padding(vertical = 6.dp))
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
     val file = path
     if (open && file != null) Dialog({ open = false }, DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable { open = false }, Alignment.Center) {
-            if (media.kind == "photo") AsyncImage(File(file), null, Modifier.fillMaxSize()) else Player(file)
+            if (media.kind == MediaKind.PHOTO) AsyncImage(File(file), null, Modifier.fillMaxSize()) else Player(file)
         }
     }
 }

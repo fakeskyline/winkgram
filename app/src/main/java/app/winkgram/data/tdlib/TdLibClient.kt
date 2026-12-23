@@ -36,7 +36,9 @@ data class TdMessage(
     val chatId: Long,
     val text: String,
     val date: Int,
-    val outgoing: Boolean
+    val outgoing: Boolean,
+    val senderKey: String? = null,
+    val media: TdMedia? = null
 )
 
 /**
@@ -52,6 +54,12 @@ class TdLibClient private constructor(context: Context, private val config: TdLi
 
     private val _messages = MutableStateFlow<Map<Long, List<TdMessage>>>(emptyMap())
     val messages: StateFlow<Map<Long, List<TdMessage>>> = _messages.asStateFlow()
+
+    internal val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error.asStateFlow()
+    fun clearError() { _error.value = null }
+    internal val _peers = MutableStateFlow<Map<String, Peer>>(emptyMap())
+    val peers: StateFlow<Map<String, Peer>> = _peers.asStateFlow()
 
     @Volatile private var client: Any? = null
     @Volatile private var started = false
@@ -174,6 +182,14 @@ class TdLibClient private constructor(context: Context, private val config: TdLi
                     "AuthorizationStateClosed" -> _authState.value = TdAuthState.Error("Сеанс TDLib закрыт.")
                 }
             }
+            "UpdateMessageSendSucceeded", "UpdateMessageSendFailed" -> {
+                val parsed = toMessage(update.obj("message")) ?: return
+                val old = update.obj("oldMessageId") as? Long
+                val list = _messages.value[parsed.chatId].orEmpty().filterNot { it.id == old || it.id == parsed.id }
+                val failed = update.javaClass.simpleName.endsWith("Failed")
+                _messages.value = _messages.value + (parsed.chatId to if (failed) list else list + parsed)
+                if (failed) _error.value = humanError(update.obj("error")?.obj("message") as? String)
+            }
             "UpdateNewChat" -> {
                 val chat = update.javaClass.getField("chat").get(update)
                 upsertChat(toChat(chat))
@@ -245,10 +261,12 @@ class TdLibClient private constructor(context: Context, private val config: TdLi
         val chatId = value.javaClass.getField("chatId").getLong(value)
         val date = value.javaClass.getField("date").getInt(value)
         val outgoing = value.javaClass.getField("isOutgoing").getBoolean(value)
-        TdMessage(id, chatId, messageText(value), date, outgoing)
+        TdMessage(id, chatId, messageText(value), date, outgoing, senderKey(value.obj("senderId")), media(value))
     }.getOrNull()
 
     private fun messageText(message: Any): String {
+        val caption = message.obj("content")?.obj("caption")?.obj("text") as? String
+        if (!caption.isNullOrBlank()) return caption
         val content = runCatching { message.javaClass.getField("content").get(message) }.getOrNull() ?: return ""
         return when (content.javaClass.simpleName) {
             "MessageText" -> {
@@ -269,7 +287,7 @@ class TdLibClient private constructor(context: Context, private val config: TdLi
             .sortedWith(compareByDescending<TdChat> { it.lastMessageDate }.thenBy { it.title.lowercase() })
     }
 
-    private fun newApi(name: String, fields: Map<String, Any?> = emptyMap()): Any {
+    internal fun newApi(name: String, fields: Map<String, Any?> = emptyMap()): Any {
         val type = Class.forName("org.drinkless.tdlib.TdApi\$$name")
         val instance = type.getDeclaredConstructor().newInstance()
         fields.forEach { (fieldName, value) ->
@@ -279,7 +297,7 @@ class TdLibClient private constructor(context: Context, private val config: TdLi
         return instance
     }
 
-    private fun send(name: String, fields: Map<String, Any?> = emptyMap(), onResult: (Any?) -> Unit = {}) {
+    internal fun send(name: String, fields: Map<String, Any?> = emptyMap(), onError: ((String) -> Unit)? = null, onResult: (Any?) -> Unit = {}) {
         val activeClient = client
         if (activeClient == null) {
             _authState.value = TdAuthState.Error("TDLib ещё не инициализирована; запрос $name не отправлен.")
@@ -293,7 +311,7 @@ class TdLibClient private constructor(context: Context, private val config: TdLi
                     val code = runCatching { result.javaClass.getField("code").getInt(result) }.getOrDefault(0)
                     val message = runCatching { result.javaClass.getField("message").get(result) as? String }.getOrNull()
                         ?: "Неизвестная ошибка Telegram"
-                    _authState.value = TdAuthState.Error("Telegram API ($code): $message")
+                    if (onError != null) onError(message) else _error.value = humanError(message, code)
                 } else {
                     onResult(result)
                 }
@@ -301,7 +319,7 @@ class TdLibClient private constructor(context: Context, private val config: TdLi
             val method = activeClient.javaClass.methods.first { it.name == "send" && it.parameterCount == 2 }
             method.invoke(activeClient, function, handler)
         } catch (error: Throwable) {
-            _authState.value = TdAuthState.Error(
+            _error.value = (
                 "TDLib $name: ${error.cause?.message ?: error.message ?: error.javaClass.simpleName}"
             )
         }
