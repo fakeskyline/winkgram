@@ -56,7 +56,8 @@ import androidx.compose.ui.platform.LocalContext
 import app.winkgram.data.tdlib.TdAuthState
 import app.winkgram.data.tdlib.TdChat
 import app.winkgram.data.tdlib.TdLibClient
-import app.winkgram.data.tdlib.TdLibConfig\nimport app.winkgram.ui.theme.WinkgramPreferences
+import app.winkgram.data.tdlib.TdLibConfig
+import app.winkgram.ui.theme.WinkgramPreferences
 import app.winkgram.data.tdlib.TdMessage
 import java.text.SimpleDateFormat
 import java.util.Date
