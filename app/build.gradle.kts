@@ -1,3 +1,5 @@
+import java.util.zip.GZIPInputStream
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -14,6 +16,21 @@ val keyAliasValue = providers.environmentVariable("ANDROID_KEY_ALIAS").orNull
 val keyPasswordValue = providers.environmentVariable("ANDROID_KEY_PASSWORD").orNull
 val storePasswordValue = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
 val hasReleaseSigning = listOf(keystorePath, keyAliasValue, keyPasswordValue, storePasswordValue).all { !it.isNullOrBlank() }
+
+
+val minecraftFontArchive = layout.projectDirectory.file("src/main/font-assets/minecraft_regular.ttf.gz")
+val generatedMinecraftFontResDir = layout.buildDirectory.dir("generated/res/minecraftFont")
+val generateMinecraftFont by tasks.registering {
+    inputs.file(minecraftFontArchive)
+    outputs.file(generatedMinecraftFontResDir.map { it.file("font/minecraft_regular.ttf") })
+    doLast {
+        val output = generatedMinecraftFontResDir.get().file("font/minecraft_regular.ttf").asFile
+        output.parentFile.mkdirs()
+        GZIPInputStream(minecraftFontArchive.asFile.inputStream()).use { gzip ->
+            output.outputStream().use { stream -> gzip.copyTo(stream) }
+        }
+    }
+}
 
 android {
     namespace = "app.winkgram"
@@ -57,6 +74,9 @@ android {
     packaging { jniLibs { useLegacyPackaging = false } }
     lint { abortOnError = true; checkReleaseBuilds = true }
 }
+
+android.sourceSets.getByName("main").res.srcDir(generatedMinecraftFontResDir)
+tasks.named("preBuild").configure { dependsOn(generateMinecraftFont) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.10.01")
