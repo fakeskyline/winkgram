@@ -8,6 +8,10 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import app.winkgram.R
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 
@@ -46,23 +50,25 @@ fun WinkgramTheme(content: @Composable () -> Unit) {
         onSecondary = if (dark) Color(0xFF101418) else Color.White
     )
     val scale = WinkgramPreferences.fontScale.value
+    val minecraft = FontFamily(Font(R.font.minecraft_regular, FontWeight.Normal))
     val typography = Typography().let { t ->
         Typography(
-            displayLarge = t.displayLarge.copy(fontSize = t.displayLarge.fontSize * scale),
-            displayMedium = t.displayMedium.copy(fontSize = t.displayMedium.fontSize * scale),
-            displaySmall = t.displaySmall.copy(fontSize = t.displaySmall.fontSize * scale),
-            headlineLarge = t.headlineLarge.copy(fontSize = t.headlineLarge.fontSize * scale),
-            headlineMedium = t.headlineMedium.copy(fontSize = t.headlineMedium.fontSize * scale),
-            headlineSmall = t.headlineSmall.copy(fontSize = t.headlineSmall.fontSize * scale),
-            titleLarge = t.titleLarge.copy(fontSize = t.titleLarge.fontSize * scale),
-            titleMedium = t.titleMedium.copy(fontSize = t.titleMedium.fontSize * scale),
-            titleSmall = t.titleSmall.copy(fontSize = t.titleSmall.fontSize * scale),
-            bodyLarge = t.bodyLarge.copy(fontSize = t.bodyLarge.fontSize * scale),
-            bodyMedium = t.bodyMedium.copy(fontSize = t.bodyMedium.fontSize * scale),
-            bodySmall = t.bodySmall.copy(fontSize = t.bodySmall.fontSize * scale),
-            labelLarge = t.labelLarge.copy(fontSize = t.labelLarge.fontSize * scale),
-            labelMedium = t.labelMedium.copy(fontSize = t.labelMedium.fontSize * scale),
-            labelSmall = t.labelSmall.copy(fontSize = t.labelSmall.fontSize * scale)
+            defaultFontFamily = minecraft,
+            displayLarge = t.displayLarge.copy(fontFamily = minecraft, fontSize = t.displayLarge.fontSize * scale),
+            displayMedium = t.displayMedium.copy(fontFamily = minecraft, fontSize = t.displayMedium.fontSize * scale),
+            displaySmall = t.displaySmall.copy(fontFamily = minecraft, fontSize = t.displaySmall.fontSize * scale),
+            headlineLarge = t.headlineLarge.copy(fontFamily = minecraft, fontSize = t.headlineLarge.fontSize * scale),
+            headlineMedium = t.headlineMedium.copy(fontFamily = minecraft, fontSize = t.headlineMedium.fontSize * scale),
+            headlineSmall = t.headlineSmall.copy(fontFamily = minecraft, fontSize = t.headlineSmall.fontSize * scale),
+            titleLarge = t.titleLarge.copy(fontFamily = minecraft, fontSize = t.titleLarge.fontSize * scale),
+            titleMedium = t.titleMedium.copy(fontFamily = minecraft, fontSize = t.titleMedium.fontSize * scale),
+            titleSmall = t.titleSmall.copy(fontFamily = minecraft, fontSize = t.titleSmall.fontSize * scale),
+            bodyLarge = t.bodyLarge.copy(fontFamily = minecraft, fontSize = t.bodyLarge.fontSize * scale),
+            bodyMedium = t.bodyMedium.copy(fontFamily = minecraft, fontSize = t.bodyMedium.fontSize * scale),
+            bodySmall = t.bodySmall.copy(fontFamily = minecraft, fontSize = t.bodySmall.fontSize * scale),
+            labelLarge = t.labelLarge.copy(fontFamily = minecraft, fontSize = t.labelLarge.fontSize * scale),
+            labelMedium = t.labelMedium.copy(fontFamily = minecraft, fontSize = t.labelMedium.fontSize * scale),
+            labelSmall = t.labelSmall.copy(fontFamily = minecraft, fontSize = t.labelSmall.fontSize * scale)
         )
     }
     MaterialTheme(colorScheme = colors, typography = typography, content = content)
