@@ -102,7 +102,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.8.0")
 
     // Prebuilt TDLib Java bindings and JNI libraries; no native source build in CI.
-    implementation("io.github.tdlib-android:core:0.1.6")
+    implementation("io.github.tdlib-android:core:0.1.7")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
